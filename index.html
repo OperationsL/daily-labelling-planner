@@ -43,6 +43,14 @@ small, .muted {
     color: #64748b;
 }
 
+.today-date {
+    font-size: 14px;
+    font-weight: 500;
+    color: #64748b;
+    margin-bottom: 14px;
+    text-transform: capitalize;
+}
+
 button, input {
     font: inherit;
 }
@@ -74,7 +82,18 @@ button:hover {
     margin: 14px 0;
 }
 
-/* CUSTOM STOCK DAYS */
+.worker-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0 24px;
+}
+
+.worker-field input {
+    width: 90px;
+    font-weight: 600;
+    text-align: center;
+}
 
 .custom-days {
     display: flex;
@@ -229,7 +248,7 @@ hr {
 footer {
     font-size: 12px;
     color: #64748b;
-    margin-top: 20px;
+    margin-top: 24px;
     line-height: 1.7;
 }
 
@@ -256,20 +275,6 @@ footer {
 
 }
 
-@media print {
-
-    button,
-    input[type=range] {
-        display: none;
-    }
-
-    main {
-        margin: 0;
-        border: 0;
-    }
-
-}
-
 </style>
 </head>
 
@@ -277,13 +282,45 @@ footer {
 
 <main>
 
+    <!-- CURRENT DATE -->
+
+    <div class="today-date" id="todayDate"></div>
+
+
+    <!-- APPLICATION TITLE -->
+
     <h1>Daily Labelling Planner</h1>
 
-    <p class="muted">
+    <p class="muted" id="subtitle">
         Med Trust | Warehouse Operations | 1 αποθηκάριος
     </p>
 
     <hr>
+
+
+    <!-- NUMBER OF EMPLOYEES -->
+
+    <h2>Αριθμός αποθηκάριων</h2>
+
+    <div class="worker-field">
+
+        <input
+            id="workers"
+            type="number"
+            min="1"
+            step="1"
+            value="1"
+            aria-label="Αριθμός αποθηκάριων"
+        >
+
+        <span id="workerLabel">
+            αποθηκάριος
+        </span>
+
+    </div>
+
+    <p id="workerError" class="bad" role="status"></p>
+
 
     <!-- INVENTORY POLICY -->
 
@@ -393,7 +430,8 @@ footer {
     <div class="control">
 
         <label for="hours">
-            Διαθέσιμες ώρες επικόλλησης ημερησίως
+            Διαθέσιμες ώρες επικόλλησης
+            ανά εργαζόμενο ημερησίως
             <b id="hoursval"></b>
         </label>
 
@@ -404,6 +442,8 @@ footer {
             max="8"
             step="0.5"
         >
+
+        <p id="totalCapacity" class="muted"></p>
 
     </div>
 
@@ -444,55 +484,24 @@ footer {
     <div id="priority"></div>
 
 
-    <!-- ACTION BUTTONS -->
-
-    <div class="buttons">
-
-        <button id="copy">
-            Αντιγραφή ημερήσιου πλάνου
-        </button>
-
-        <button onclick="window.print()">
-            Εκτύπωση
-        </button>
-
-    </div>
-
-    <p id="feedback" role="status"></p>
-
-
     <!-- FOOTER -->
+
+    <hr>
 
     <footer>
 
         <b>
             Med Trust | Warehouse Operations |
-            Daily Labelling Planner v1.1
+            Daily Labelling Planner v1.2
         </b>
-
-        <br><br>
-
-        Demand Forecast:
-        September – November 2026.
 
         <br>
 
-        Οι στόχοι βασίζονται στη μέση ιστορική
-        ζήτηση του τριμήνου.
+        Οι στόχοι βασίζονται στη μέση ιστορική ζήτηση.
 
         <br>
 
         Οι χρόνοι επικόλλησης αποτελούν εκτιμήσεις.
-
-        <br>
-
-        Ο Leonardo δεν περιλαμβάνεται μέχρι την
-        επιβεβαίωση των στοιχείων του.
-
-        <br>
-
-        Οι καταχωρίσεις αποθηκεύονται τοπικά
-        στον συγκεκριμένο browser.
 
     </footer>
 
@@ -505,13 +514,12 @@ footer {
 // PRODUCT MASTER DATA
 // ==========================================
 
-// Δομή:
-// [Προϊόν,
-//  Τεμάχια ανά κούτα,
-//  Λεπτά ανά κούτα,
-//  Minimum 5 ημερών,
-//  Target 7 ημερών,
-//  Μέση μηνιαία ζήτηση]
+// Προϊόν,
+// Τεμάχια ανά κούτα,
+// Λεπτά ανά κούτα,
+// Minimum 5 ημερών,
+// Target 7 ημερών,
+// Μέση μηνιαία ζήτηση
 
 const sku = [
 
@@ -537,12 +545,44 @@ const $ = id => document.getElementById(id);
 
 
 // ==========================================
+// AUTOMATIC CURRENT DATE
+// ==========================================
+
+function updateDate() {
+
+    const today = new Date();
+
+    const formattedDate = today.toLocaleDateString(
+        'el-GR',
+        {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'Europe/Athens'
+        }
+    );
+
+    $('todayDate').textContent = formattedDate;
+
+}
+
+updateDate();
+
+// Automatically refresh the date every minute
+
+setInterval(updateDate, 60000);
+
+
+// ==========================================
 // DEFAULT SETTINGS
 // ==========================================
 
 let state = {
 
     stock: sku.map(p => p[3]),
+
+    workers: 1,
 
     policy: 7,
 
@@ -581,13 +621,26 @@ try {
 } catch {}
 
 
-// Validate saved settings
+// ==========================================
+// VALIDATE SAVED SETTINGS
+// ==========================================
 
 if (
     !Number.isSafeInteger(state.policy) ||
     state.policy < 1
 ) {
+
     state.policy = 7;
+
+}
+
+if (
+    !Number.isSafeInteger(state.workers) ||
+    state.workers < 1
+) {
+
+    state.workers = 1;
+
 }
 
 state.eff = Math.min(
@@ -605,10 +658,10 @@ state.stock = state.stock.map(
 );
 
 if (state.policy !== 5 && state.policy !== 7) {
-    state.customMode = true;
-}
 
-let plan = '';
+    state.customMode = true;
+
+}
 
 
 // ==========================================
@@ -630,28 +683,21 @@ const num = n =>
 
 function getTarget(p, days) {
 
-    // Preserve existing 5-day minimum
-
     if (days === 5) {
-        return p[3];
-    }
 
-    // Preserve existing 7-day target
+        return p[3];
+
+    }
 
     if (days === 7) {
-        return p[4];
-    }
 
-    // Calculate average daily demand
-    // using 3 months and 64 working days
+        return p[4];
+
+    }
 
     const dailyDemand = p[5] * 3 / 64;
 
-    // Calculate required stock in units
-
     const requiredUnits = dailyDemand * days;
-
-    // Convert units into full cartons
 
     return Math.ceil(
         requiredUnits / p[1]
@@ -717,6 +763,8 @@ function sync() {
 
     });
 
+    $('workers').value = state.workers;
+
     $('eff').value = state.eff;
 
     $('hours').value = state.hours;
@@ -736,7 +784,7 @@ function sync() {
 function render() {
 
 
-    // Save current settings locally
+    // Save current settings
 
     try {
 
@@ -746,6 +794,20 @@ function render() {
         );
 
     } catch {}
+
+
+    // Update dynamic application title
+
+    const workerWord =
+        state.workers === 1
+            ? 'αποθηκάριος'
+            : 'αποθηκάριοι';
+
+    $('subtitle').textContent =
+        'Med Trust | Warehouse Operations | ' +
+        state.workers + ' ' + workerWord;
+
+    $('workerLabel').textContent = workerWord;
 
 
     // Calculate production requirements
@@ -795,17 +857,37 @@ function render() {
 
     let m = sum(r => r.m);
 
+
+    // Total required labour minutes
+
     let scheduled = Math.ceil(
         m / (state.eff / 100)
     );
 
-    let budget = state.hours * 60;
+
+    // Total daily available labour minutes
+
+    let budget =
+        state.hours * 60 * state.workers;
+
+
+    // Estimated elapsed completion time
+
+    let completionTime = Math.ceil(
+        scheduled / state.workers
+    );
+
+
+    // Required working days
+
+    let requiredDays = Math.ceil(
+        scheduled / budget
+    );
+
+
+    // Capacity Load
 
     let load = scheduled / budget * 100;
-
-    let below = rows.filter(
-        r => r.s < r.p[3]
-    ).length;
 
 
     // Update product table
@@ -892,6 +974,13 @@ function render() {
     $('hoursval').textContent =
         num(state.hours) + ' ώρες';
 
+    $('totalCapacity').textContent =
+        'Συνολική ημερήσια δυναμικότητα: ' +
+        num(state.workers * state.hours) +
+        ' εργατοώρες (' +
+        state.workers + ' × ' +
+        num(state.hours) + ' ώρες)';
+
 
     // Daily Production Requirements
 
@@ -916,21 +1005,23 @@ function render() {
         ],
 
         [
-            'Ρεαλιστικός χρόνος εργασίας',
+            'Ρεαλιστικές εργατοώρες',
             fmt(scheduled),
             ''
         ],
 
         [
-            'Απαιτούμενες εργάσιμες ημέρες',
-            Math.ceil(scheduled / budget),
+            'Εκτιμώμενος χρόνος ολοκλήρωσης με ' +
+            state.workers +
+            (state.workers === 1 ? ' άτομο' : ' άτομα'),
+            fmt(completionTime),
             ''
         ],
 
         [
-            'SKU κάτω από minimum',
-            below + ' / ' + sku.length,
-            below > 0 ? 'bad' : 'good'
+            'Απαιτούμενες εργάσιμες ημέρες',
+            requiredDays,
+            ''
         ]
 
     ].map(([label, value, colour]) => `
@@ -982,14 +1073,15 @@ function render() {
         $('status').textContent =
             'Απαιτούνται επιπλέον ' +
             fmt(Math.ceil(scheduled - budget)) +
-            ' πέραν του διαθέσιμου ημερήσιου χρόνου.';
+            ' εργατοώρες πέραν του διαθέσιμου ' +
+            'ημερήσιου χρόνου.';
 
     } else {
 
         $('status').textContent =
             'Ο στόχος μπορεί να ολοκληρωθεί ' +
             'εντός του διαθέσιμου ημερήσιου χρόνου. ' +
-            'Υπολειπόμενος χρόνος: ' +
+            'Υπολειπόμενες εργατοώρες: ' +
             fmt(Math.floor(budget - scheduled)) +
             '.';
 
@@ -1058,58 +1150,54 @@ function render() {
 
     </p>`;
 
-
-    // Generate copyable daily production plan
-
-    plan = [
-
-        'DAILY LABELLING PLAN',
-
-        'Med Trust | Warehouse Operations',
-
-        new Date().toLocaleDateString('el-GR'),
-
-        '',
-
-        'Target: ' + state.policy + ' working days',
-
-        'Utilisation: ' + state.eff + '%',
-
-        'Available hours: ' + state.hours,
-
-        '',
-
-        ...rows.map(r =>
-
-            `${r.p[0]}: ` +
-
-            `Stock ${r.s} | ` +
-
-            `Target ${r.t} | ` +
-
-            `To label ${r.q} cartons | ` +
-
-            `${r.m} min`
-
-        ),
-
-        '',
-
-        `Total cartons: ${b}`,
-
-        `Total labels: ${u}`,
-
-        `Standard time: ${fmt(m)}`,
-
-        `Scheduled time: ${fmt(scheduled)}`,
-
-        `Capacity Load: ${load.toFixed(1)}%`,
-
-        `SKU below minimum: ${below}`
-
-    ].join('\n');
-
 }
+
+
+// ==========================================
+// NUMBER OF EMPLOYEES
+// ==========================================
+
+$('workers').addEventListener(
+
+    'input',
+
+    e => {
+
+        const raw = e.target.value;
+
+        const workers = Number(raw);
+
+        if (
+            raw === '' ||
+            !Number.isSafeInteger(workers) ||
+            workers < 1
+        ) {
+
+            $('workerError').textContent =
+                'Πληκτρολόγησε έναν θετικό ακέραιο ' +
+                'αριθμό εργαζομένων.';
+
+            return;
+
+        }
+
+        state.workers = workers;
+
+        $('workerError').textContent = '';
+
+        render();
+
+    }
+
+);
+
+$('workers').addEventListener('blur', () => {
+
+    $('workers').value = state.workers;
+
+    $('workerError').textContent = '';
+
+});
 
 
 // ==========================================
@@ -1178,8 +1266,6 @@ $('customDays').addEventListener(
 
         const days = Number(raw);
 
-        // Empty field returns to default target
-
         if (raw === '') {
 
             state.policy = 7;
@@ -1194,9 +1280,6 @@ $('customDays').addEventListener(
 
         }
 
-
-        // Validate manually entered days
-
         if (
             !Number.isSafeInteger(days) ||
             days < 1
@@ -1210,9 +1293,6 @@ $('customDays').addEventListener(
             return;
 
         }
-
-
-        // Apply custom stock coverage
 
         state.policy = days;
 
@@ -1270,44 +1350,6 @@ $('customDays').addEventListener(
     };
 
 });
-
-
-// ==========================================
-// COPY DAILY PLAN
-// ==========================================
-
-$('copy').onclick = async () => {
-
-    try {
-
-        await navigator.clipboard.writeText(plan);
-
-        $('feedback').className = 'good';
-
-        $('feedback').textContent =
-            'Το ημερήσιο πλάνο αντιγράφηκε.';
-
-    } catch {
-
-        let t = document.createElement('textarea');
-
-        t.value = plan;
-
-        t.style.width = '100%';
-
-        t.style.minHeight = '180px';
-
-        $('feedback').className = '';
-
-        $('feedback').replaceChildren(t);
-
-        t.focus();
-
-        t.select();
-
-    }
-
-};
 
 
 // ==========================================
