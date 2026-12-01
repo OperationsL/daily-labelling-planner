@@ -1,0 +1,884 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Daily Labelling Planner | Med Trust</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f4f6f8;
+    color: #202b39;
+    font: 15px system-ui, sans-serif;
+}
+
+main {
+    max-width: 1000px;
+    margin: 32px auto;
+    padding: 24px;
+    background: white;
+    border: 1px solid #dce2e8;
+    border-radius: 16px;
+}
+
+h1 {
+    font-size: 28px;
+    margin: 0;
+}
+
+h2 {
+    font-size: 19px;
+    margin: 24px 0 12px;
+}
+
+small, .muted {
+    color: #64748b;
+}
+
+button, input {
+    font: inherit;
+}
+
+button {
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+}
+
+button.active {
+    background: #203c58;
+    color: white;
+    border-color: #203c58;
+}
+
+button:hover {
+    border-color: #203c58;
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 560px;
+}
+
+th, td {
+    text-align: right;
+    padding: 12px 8px;
+    border-bottom: 1px solid #e5e9ef;
+}
+
+th:first-child,
+td:first-child {
+    text-align: left;
+}
+
+th {
+    font-size: 13px;
+    color: #526174;
+}
+
+td small {
+    display: block;
+}
+
+input[type=number] {
+    width: 90px;
+    padding: 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    text-align: right;
+}
+
+input[type=range] {
+    width: 100%;
+    accent-color: #315c83;
+}
+
+.control {
+    margin: 20px 0;
+}
+
+.control label {
+    display: flex;
+    justify-content: space-between;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    padding: 16px 0;
+}
+
+.metric strong {
+    display: block;
+    font-size: 26px;
+    margin-top: 5px;
+}
+
+.bad {
+    color: #b43e36;
+}
+
+.good {
+    color: #16765a;
+}
+
+.warn {
+    color: #a46b16;
+}
+
+.bar {
+    height: 20px;
+    background: #e8edf2;
+    border-radius: 7px;
+    overflow: hidden;
+}
+
+.bar div {
+    height: 100%;
+    background: #16765a;
+    transition: width 0.25s;
+}
+
+.priority {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #e5e9ef;
+    padding: 12px 0;
+}
+
+.priority small {
+    display: block;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid #e5e9ef;
+    margin: 24px 0;
+}
+
+footer {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 20px;
+}
+
+@media (max-width: 600px) {
+    main {
+        margin: 0;
+        padding: 16px;
+        border: 0;
+        border-radius: 0;
+    }
+
+    h1 {
+        font-size: 24px;
+    }
+
+    .metric strong {
+        font-size: 21px;
+    }
+}
+
+@media print {
+    button,
+    input[type=range] {
+        display: none;
+    }
+
+    main {
+        margin: 0;
+        border: 0;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main>
+
+    <h1>Daily Labelling Planner</h1>
+
+    <p class="muted">
+        Med Trust | Warehouse Operations | 1 αποθηκάριος
+    </p>
+
+    <h2>Επιθυμητό απόθεμα</h2>
+
+    <div class="buttons">
+        <button id="p5">
+            5 ημέρες – Minimum
+        </button>
+
+        <button id="p7">
+            7 ημέρες – Target
+        </button>
+    </div>
+
+    <p>
+        Συμπλήρωσε το διαθέσιμο κολλημένο απόθεμα σε κούτες.
+    </p>
+
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Προϊόν</th>
+                    <th>Stock (κούτες)</th>
+                    <th>Στόχος</th>
+                    <th>Προς κόλλημα</th>
+                    <th>Λεπτά</th>
+                </tr>
+            </thead>
+
+            <tbody id="rows"></tbody>
+
+            <tfoot id="totals"></tfoot>
+        </table>
+    </div>
+
+    <div class="buttons">
+        <button id="zero">
+            Μηδενικό stock
+        </button>
+
+        <button id="min">
+            Stock 5 ημερών
+        </button>
+
+        <button id="max">
+            Stock 7 ημερών
+        </button>
+    </div>
+
+    <hr>
+
+    <div class="control">
+        <label for="eff">
+            Productive Time Utilisation
+            <b id="effval"></b>
+        </label>
+
+        <input
+            id="eff"
+            type="range"
+            min="50"
+            max="100"
+            step="5"
+        >
+    </div>
+
+    <div class="control">
+        <label for="hours">
+            Διαθέσιμες ώρες επικόλλησης ημερησίως
+            <b id="hoursval"></b>
+        </label>
+
+        <input
+            id="hours"
+            type="range"
+            min="0.5"
+            max="8"
+            step="0.5"
+        >
+    </div>
+
+    <hr>
+
+    <h2>Daily Production Requirements</h2>
+
+    <div class="metrics" id="metrics"></div>
+
+    <h2>Αξιοποίηση ημερήσιου χρόνου επικόλλησης</h2>
+
+    <p id="load"></p>
+
+    <div class="bar">
+        <div id="fill"></div>
+    </div>
+
+    <p id="status" role="status"></p>
+
+    <small>
+        Οι ημέρες ολοκλήρωσης δεν συνυπολογίζουν
+        νέες καταναλώσεις αποθέματος από παραγγελίες.
+    </small>
+
+    <hr>
+
+    <h2>Προτεραιότητες επικόλλησης</h2>
+
+    <div id="priority"></div>
+
+    <div class="buttons">
+        <button id="copy">
+            Αντιγραφή ημερήσιου πλάνου
+        </button>
+
+        <button onclick="window.print()">
+            Εκτύπωση
+        </button>
+    </div>
+
+    <p id="feedback" role="status"></p>
+
+    <footer>
+        Med Trust | Warehouse Operations |
+        Daily Labelling Planner v1.0
+        <br><br>
+
+        Οι χρόνοι επικόλλησης αποτελούν εκτιμήσεις.
+        Ο Leonardo δεν περιλαμβάνεται μέχρι την
+        επιβεβαίωση των στοιχείων του.
+
+        Οι καταχωρίσεις αποθηκεύονται τοπικά
+        στον συγκεκριμένο browser.
+    </footer>
+
+</main>
+
+<script>
+
+// ==========================================
+// PRODUCT MASTER DATA
+// ==========================================
+
+// Δομή:
+// [Προϊόν, Τεμάχια/κούτα, Λεπτά/κούτα,
+//  Minimum 5 ημερών, Target 7 ημερών]
+
+const sku = [
+    ['Med Trust Light', 100, 5, 5, 6],
+    ['Calla',           100, 5, 14, 19],
+    ['Galileo',         100, 7, 19, 27],
+    ['Luna',             60, 4, 12, 17],
+    ['Newton',           50, 5, 18, 26],
+    ['28G 1x100',       200, 15, 1, 2],
+    ['28G 1x50',        200, 15, 9, 13],
+    ['33G 1x50',        200, 15, 2, 3]
+];
+
+const $ = id => document.getElementById(id);
+
+
+// ==========================================
+// DEFAULT SETTINGS
+// ==========================================
+
+let state = {
+    stock: sku.map(p => p[3]),
+    policy: 7,
+    eff: 75,
+    hours: 2.5
+};
+
+
+// ==========================================
+// LOAD SAVED DATA
+// ==========================================
+
+try {
+    let saved = JSON.parse(
+        localStorage.getItem('medtrust-planner-v1')
+    );
+
+    if (
+        saved &&
+        Array.isArray(saved.stock) &&
+        saved.stock.length === sku.length
+    ) {
+        state = {
+            ...state,
+            ...saved
+        };
+    }
+
+} catch {}
+
+let plan = '';
+
+const fmt = m =>
+    `${Math.floor(m / 60)} ώρες ${m % 60}′`;
+
+const num = n =>
+    n.toLocaleString('el-GR');
+
+
+// ==========================================
+// CREATE PRODUCT TABLE
+// ==========================================
+
+$('rows').innerHTML = sku.map((p, i) => `
+
+    <tr>
+        <td>
+            <b>${p[0]}</b>
+
+            <small>
+                ${p[1]} τεμ./κούτα
+            </small>
+
+            <small id="min${i}">
+                Min: ${p[3]}
+            </small>
+        </td>
+
+        <td>
+            <input
+                aria-label="Stock ${p[0]}"
+                id="s${i}"
+                type="number"
+                min="0"
+                step="any"
+            >
+        </td>
+
+        <td id="t${i}"></td>
+        <td id="q${i}"></td>
+        <td id="m${i}"></td>
+    </tr>
+
+`).join('');
+
+
+// ==========================================
+// SYNCHRONISE INPUTS
+// ==========================================
+
+function sync() {
+
+    sku.forEach((p, i) => {
+        $('s' + i).value = state.stock[i];
+    });
+
+    $('eff').value = state.eff;
+    $('hours').value = state.hours;
+
+    render();
+}
+
+
+// ==========================================
+// MAIN CALCULATION ENGINE
+// ==========================================
+
+function render() {
+
+    // Save current settings locally
+
+    try {
+        localStorage.setItem(
+            'medtrust-planner-v1',
+            JSON.stringify(state)
+        );
+    } catch {}
+
+
+    // Calculate production requirements
+
+    let rows = sku.map((p, i) => {
+
+        let s = Math.max(
+            0,
+            Number(state.stock[i]) || 0
+        );
+
+        let t = p[state.policy === 7 ? 4 : 3];
+
+        let q = Math.ceil(
+            Math.max(0, t - s) - 1e-9
+        );
+
+        return {
+            p,
+            s,
+            t,
+            q,
+            m: q * p[2]
+        };
+    });
+
+
+    // Calculate totals
+
+    let sum = f =>
+        rows.reduce((a, r) => a + f(r), 0);
+
+    let b = sum(r => r.q);
+
+    let u = sum(r => r.q * r.p[1]);
+
+    let m = sum(r => r.m);
+
+    let scheduled = Math.ceil(
+        m / (state.eff / 100)
+    );
+
+    let budget = state.hours * 60;
+
+    let load = scheduled / budget * 100;
+
+    let below = rows.filter(
+        r => r.s < r.p[3]
+    ).length;
+
+
+    // Update product table
+
+    rows.forEach((r, i) => {
+
+        $('t' + i).textContent = r.t;
+
+        $('q' + i).textContent = r.q;
+
+        $('q' + i).className =
+            r.q ? 'warn' : 'good';
+
+        $('m' + i).textContent =
+            r.m + '′';
+
+        $('min' + i).className =
+            r.s < r.p[3] ? 'bad' : '';
+    });
+
+
+    // Update table totals
+
+    $('totals').innerHTML = `
+
+        <tr>
+            <td><b>Σύνολο</b></td>
+
+            <td>
+                <b>${num(sum(r => r.s))}</b>
+            </td>
+
+            <td>
+                <b>${sum(r => r.t)}</b>
+            </td>
+
+            <td>
+                <b>${b}</b>
+            </td>
+
+            <td>
+                <b>${m}′</b>
+            </td>
+        </tr>
+
+    `;
+
+
+    // Update selected inventory policy
+
+    $('p5').className =
+        state.policy === 5 ? 'active' : '';
+
+    $('p7').className =
+        state.policy === 7 ? 'active' : '';
+
+    $('effval').textContent =
+        state.eff + '%';
+
+    $('hoursval').textContent =
+        state.hours + ' ώρες';
+
+
+    // Daily Production Requirements
+
+    $('metrics').innerHTML = [
+
+        [
+            'Κούτες προς επικόλληση',
+            b
+        ],
+
+        [
+            'Συνολικά αυτοκόλλητα',
+            num(u)
+        ],
+
+        [
+            'Καθαρός χρόνος εργασίας',
+            fmt(m)
+        ],
+
+        [
+            'Ρεαλιστικός χρόνος εργασίας',
+            fmt(scheduled)
+        ],
+
+        [
+            'Απαιτούμενες εργάσιμες ημέρες',
+            Math.ceil(scheduled / budget)
+        ],
+
+        [
+            'SKU κάτω από minimum',
+            below + ' / ' + sku.length
+        ]
+
+    ].map(([label, value]) => `
+
+        <div class="metric">
+            <small>${label}</small>
+            <strong>${value}</strong>
+        </div>
+
+    `).join('');
+
+
+    // Capacity Load
+
+    $('load').textContent =
+        'Capacity Load: ' +
+        load.toFixed(1) +
+        '%';
+
+    $('fill').style.width =
+        Math.min(100, load) + '%';
+
+    $('fill').style.background =
+        load > 100
+            ? '#b43e36'
+            : '#16765a';
+
+    $('status').className =
+        load > 100
+            ? 'bad'
+            : 'good';
+
+
+    if (load > 100) {
+
+        $('status').textContent =
+            'Απαιτούνται επιπλέον ' +
+            fmt(Math.ceil(scheduled - budget)) +
+            ' πέραν του ημερήσιου χρόνου.';
+
+    } else {
+
+        $('status').textContent =
+            'Ο στόχος μπορεί να ολοκληρωθεί ' +
+            'εντός του διαθέσιμου ημερήσιου χρόνου.';
+    }
+
+
+    // Production priorities
+
+    let priority = rows
+        .filter(r => r.q > 0)
+        .sort(
+            (a, b) =>
+                a.s / a.p[3] -
+                b.s / b.p[3]
+        );
+
+
+    $('priority').innerHTML = priority.map(
+        (r, i) => `
+
+        <div class="priority">
+
+            <div>
+                <b>${i + 1}. ${r.p[0]}</b>
+
+                <small>
+                    ${r.q} κούτες ×
+                    ${r.p[2]} λεπτά
+                </small>
+            </div>
+
+            <div>
+                <b>${r.m}′</b>
+
+                <small class="${
+                    r.s < r.p[3] ? 'bad' : ''
+                }">
+
+                    ${
+                        r.s < r.p[3]
+                            ? 'Κάτω από Min'
+                            : 'Αναπλήρωση'
+                    }
+
+                </small>
+            </div>
+
+        </div>
+
+    `).join('') ||
+
+    `<p class="good">
+        Όλοι οι κωδικοί βρίσκονται
+        στον επιθυμητό στόχο.
+    </p>`;
+
+
+    // Generate copyable daily production plan
+
+    plan = [
+
+        'DAILY LABELLING PLAN',
+
+        new Date().toLocaleDateString('el-GR'),
+
+        'Target: ' + state.policy + ' days',
+
+        ...rows.map(r =>
+            `${r.p[0]}: ` +
+            `Stock ${r.s} | ` +
+            `Target ${r.t} | ` +
+            `To label ${r.q} cartons | ` +
+            `${r.m} min`
+        ),
+
+        `Total cartons: ${b}`,
+
+        `Total labels: ${u}`,
+
+        `Standard time: ${fmt(m)}`,
+
+        `Scheduled time: ${fmt(scheduled)}`
+
+    ].join('\n');
+
+}
+
+
+// ==========================================
+// STOCK INPUT EVENTS
+// ==========================================
+
+sku.forEach((p, i) => {
+
+    $('s' + i).addEventListener(
+        'input',
+        e => {
+
+            state.stock[i] = Math.max(
+                0,
+                Number(e.target.value) || 0
+            );
+
+            render();
+        }
+    );
+
+});
+
+
+// ==========================================
+// INVENTORY POLICY BUTTONS
+// ==========================================
+
+[5, 7].forEach(p => {
+
+    $('p' + p).onclick = () => {
+
+        state.policy = p;
+
+        render();
+    };
+
+});
+
+
+// ==========================================
+// STOCK PRESET BUTTONS
+// ==========================================
+
+[
+    ['zero', 0],
+    ['min', 3],
+    ['max', 4]
+
+].forEach(([id, k]) => {
+
+    $(id).onclick = () => {
+
+        state.stock = sku.map(
+            p => k ? p[k] : 0
+        );
+
+        sync();
+    };
+
+});
+
+
+// ==========================================
+// CAPACITY SLIDERS
+// ==========================================
+
+['eff', 'hours'].forEach(id => {
+
+    $(id).oninput = e => {
+
+        state[id] = Number(e.target.value);
+
+        render();
+    };
+
+});
+
+
+// ==========================================
+// COPY DAILY PLAN
+// ==========================================
+
+$('copy').onclick = async () => {
+
+    try {
+
+        await navigator.clipboard.writeText(plan);
+
+        $('feedback').textContent =
+            'Το ημερήσιο πλάνο αντιγράφηκε.';
+
+    } catch {
+
+        let t = document.createElement('textarea');
+
+        t.value = plan;
+
+        $('feedback').replaceChildren(t);
+
+        t.select();
+    }
+
+};
+
+
+// ==========================================
+// INITIALISE APPLICATION
+// ==========================================
+
+sync();
+
+</script>
+
+</body>
+</html>
