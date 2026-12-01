@@ -89,7 +89,7 @@ button:hover {
     margin: 12px 0 24px;
 }
 
-.worker-field input {
+.worker-field input[type=number] {
     width: 90px;
     font-weight: 600;
     text-align: center;
@@ -223,6 +223,26 @@ input[type=range] {
     transition: width 0.25s;
 }
 
+.time-summary {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin: 20px 0;
+}
+
+.time-card {
+    border: 1px solid #dce2e8;
+    border-radius: 10px;
+    padding: 16px;
+    background: #f8fafc;
+}
+
+.time-card strong {
+    display: block;
+    font-size: 23px;
+    margin-top: 8px;
+}
+
 .priority {
     display: flex;
     justify-content: space-between;
@@ -271,6 +291,53 @@ footer {
 
     .metrics {
         gap: 18px;
+    }
+
+    .time-card strong {
+        font-size: 19px;
+    }
+
+}
+
+@media print {
+
+    body {
+        background: white;
+    }
+
+    main {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        max-width: 100%;
+    }
+
+    button,
+    input[type=range],
+    #feedback,
+    #workerError,
+    #customError {
+        display: none !important;
+    }
+
+    .scroll {
+        overflow: visible;
+    }
+
+    table {
+        min-width: 0;
+    }
+
+    .metric,
+    .priority,
+    .time-card,
+    tr {
+        break-inside: avoid;
+    }
+
+    * {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
     }
 
 }
@@ -387,20 +454,12 @@ footer {
     </div>
 
 
-    <!-- STOCK PRESETS -->
+    <!-- RESET STOCK -->
 
     <div class="buttons">
 
         <button id="zero">
             Μηδενικό stock
-        </button>
-
-        <button id="min">
-            Stock 5 ημερών
-        </button>
-
-        <button id="max">
-            Stock 7 ημερών
         </button>
 
     </div>
@@ -469,7 +528,37 @@ footer {
 
     <p id="status" role="status"></p>
 
+
+    <!-- TIME PER EMPLOYEE -->
+
+    <div class="time-summary">
+
+        <div class="time-card">
+
+            <small>
+                Απαιτούμενος χρόνος επικόλλησης
+                ανά αποθηκάριο
+            </small>
+
+            <strong id="requiredPerWorker"></strong>
+
+        </div>
+
+        <div class="time-card">
+
+            <small id="remainingLabel">
+                Υπολειπόμενος χρόνος ανά αποθηκάριο
+            </small>
+
+            <strong id="remainingPerWorker"></strong>
+
+        </div>
+
+    </div>
+
     <small>
+        Οι χρόνοι ανά αποθηκάριο υπολογίζονται
+        με ισόποση κατανομή του φόρτου εργασίας.
         Οι ημέρες ολοκλήρωσης δεν συνυπολογίζουν
         νέες καταναλώσεις αποθέματος από παραγγελίες.
     </small>
@@ -484,6 +573,23 @@ footer {
     <div id="priority"></div>
 
 
+    <!-- ACTION BUTTONS -->
+
+    <div class="buttons">
+
+        <button id="copy">
+            Αντιγραφή ημερήσιου πλάνου
+        </button>
+
+        <button id="print">
+            Εκτύπωση
+        </button>
+
+    </div>
+
+    <p id="feedback" role="status"></p>
+
+
     <!-- FOOTER -->
 
     <hr>
@@ -492,7 +598,7 @@ footer {
 
         <b>
             Med Trust | Warehouse Operations |
-            Daily Labelling Planner v1.2
+            Daily Labelling Planner v1.3
         </b>
 
         <br>
@@ -552,24 +658,24 @@ function updateDate() {
 
     const today = new Date();
 
-    const formattedDate = today.toLocaleDateString(
-        'el-GR',
-        {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            timeZone: 'Europe/Athens'
-        }
-    );
+    $('todayDate').textContent =
+        today.toLocaleDateString('el-GR', {
 
-    $('todayDate').textContent = formattedDate;
+            weekday: 'long',
+
+            day: 'numeric',
+
+            month: 'long',
+
+            year: 'numeric',
+
+            timeZone: 'Europe/Athens'
+
+        });
 
 }
 
 updateDate();
-
-// Automatically refresh the date every minute
 
 setInterval(updateDate, 60000);
 
@@ -593,6 +699,8 @@ let state = {
     hours: 2.5
 
 };
+
+let plan = '';
 
 
 // ==========================================
@@ -653,9 +761,15 @@ state.hours = Math.min(
     Math.max(0.5, Number(state.hours) || 2.5)
 );
 
-state.stock = state.stock.map(
-    s => Math.max(0, Number(s) || 0)
-);
+state.stock = state.stock.map(s => {
+
+    const value = Number(s);
+
+    return Number.isFinite(value)
+        ? Math.max(0, value)
+        : 0;
+
+});
 
 if (state.policy !== 5 && state.policy !== 7) {
 
@@ -668,8 +782,17 @@ if (state.policy !== 5 && state.policy !== 7) {
 // FORMATTING FUNCTIONS
 // ==========================================
 
-const fmt = m =>
-    `${Math.floor(m / 60)} ώρες ${m % 60}′`;
+function fmt(minutes) {
+
+    const m = Math.max(0, Math.round(minutes));
+
+    const h = Math.floor(m / 60);
+
+    const remainder = m % 60;
+
+    return `${h} ${h === 1 ? 'ώρα' : 'ώρες'} ${remainder}′`;
+
+}
 
 const num = n =>
     n.toLocaleString('el-GR', {
@@ -796,7 +919,7 @@ function render() {
     } catch {}
 
 
-    // Update dynamic application title
+    // Update application title
 
     const workerWord =
         state.workers === 1
@@ -865,16 +988,43 @@ function render() {
     );
 
 
-    // Total daily available labour minutes
+    // Available minutes per employee
+
+    let budgetPerWorker =
+        state.hours * 60;
+
+
+    // Total available labour minutes
 
     let budget =
-        state.hours * 60 * state.workers;
+        budgetPerWorker * state.workers;
 
 
-    // Estimated elapsed completion time
+    // Required time per employee
 
-    let completionTime = Math.ceil(
-        scheduled / state.workers
+    let completionTime =
+        scheduled / state.workers;
+
+
+    // Remaining time per employee
+
+    let remainingPerWorker = Math.max(
+
+        0,
+
+        (budget - scheduled) / state.workers
+
+    );
+
+
+    // Additional time per employee
+
+    let extraPerWorker = Math.max(
+
+        0,
+
+        (scheduled - budget) / state.workers
+
     );
 
 
@@ -1014,7 +1164,7 @@ function render() {
             'Εκτιμώμενος χρόνος ολοκλήρωσης με ' +
             state.workers +
             (state.workers === 1 ? ' άτομο' : ' άτομα'),
-            fmt(completionTime),
+            fmt(Math.ceil(completionTime)),
             ''
         ],
 
@@ -1060,6 +1210,12 @@ function render() {
             : 'good';
 
 
+    // Required time per employee
+
+    $('requiredPerWorker').textContent =
+        fmt(Math.ceil(completionTime));
+
+
     // Daily capacity status
 
     if (b === 0) {
@@ -1068,28 +1224,51 @@ function render() {
             'Ο στόχος αποθέματος έχει ήδη καλυφθεί. ' +
             'Δεν απαιτείται επιπλέον επικόλληση.';
 
+        $('remainingLabel').textContent =
+            'Υπολειπόμενος χρόνος ανά αποθηκάριο';
+
+        $('remainingPerWorker').textContent =
+            fmt(budgetPerWorker);
+
+        $('remainingPerWorker').className = 'good';
+
     } else if (load > 100) {
 
         $('status').textContent =
-            'Απαιτούνται επιπλέον ' +
-            fmt(Math.ceil(scheduled - budget)) +
-            ' εργατοώρες πέραν του διαθέσιμου ' +
-            'ημερήσιου χρόνου.';
+            'Ο στόχος υπερβαίνει τον διαθέσιμο ' +
+            'ημερήσιο χρόνο. Απαιτούνται επιπλέον ' +
+            fmt(Math.ceil(extraPerWorker)) +
+            ' ανά αποθηκάριο.';
+
+        $('remainingLabel').textContent =
+            'Επιπλέον απαιτούμενος χρόνος ανά αποθηκάριο';
+
+        $('remainingPerWorker').textContent =
+            fmt(Math.ceil(extraPerWorker));
+
+        $('remainingPerWorker').className = 'bad';
 
     } else {
 
         $('status').textContent =
             'Ο στόχος μπορεί να ολοκληρωθεί ' +
             'εντός του διαθέσιμου ημερήσιου χρόνου. ' +
-            'Υπολειπόμενες εργατοώρες: ' +
-            fmt(Math.floor(budget - scheduled)) +
+            'Υπολειπόμενος χρόνος ανά αποθηκάριο: ' +
+            fmt(Math.floor(remainingPerWorker)) +
             '.';
+
+        $('remainingLabel').textContent =
+            'Υπολειπόμενος χρόνος ανά αποθηκάριο';
+
+        $('remainingPerWorker').textContent =
+            fmt(Math.floor(remainingPerWorker));
+
+        $('remainingPerWorker').className = 'good';
 
     }
 
 
     // Production priorities
-    // Lowest stock coverage first
 
     let priority = rows
 
@@ -1149,6 +1328,99 @@ function render() {
         στον επιθυμητό στόχο.
 
     </p>`;
+
+
+    // Generate copyable daily plan
+
+    plan = [
+
+        'DAILY LABELLING PLAN',
+
+        'Med Trust | Warehouse Operations',
+
+        $('todayDate').textContent,
+
+        '',
+
+        'Αριθμός αποθηκάριων: ' +
+        state.workers,
+
+        'Επιθυμητό απόθεμα: ' +
+        state.policy + ' εργάσιμες ημέρες',
+
+        'Productive Time Utilisation: ' +
+        state.eff + '%',
+
+        'Διαθέσιμες ώρες ανά αποθηκάριο: ' +
+        num(state.hours),
+
+        '',
+
+        'ΠΛΑΝΟ ΕΠΙΚΟΛΛΗΣΗΣ',
+
+        '',
+
+        ...rows.map(r =>
+
+            `${r.p[0]}: ` +
+
+            `Stock ${num(r.s)} | ` +
+
+            `Στόχος ${r.t} | ` +
+
+            `Προς κόλλημα ${r.q} κούτες | ` +
+
+            `${r.m} λεπτά`
+
+        ),
+
+        '',
+
+        'ΣΥΝΟΛΑ',
+
+        '',
+
+        `Συνολικές κούτες: ${num(b)}`,
+
+        `Συνολικά αυτοκόλλητα: ${num(u)}`,
+
+        `Καθαρός χρόνος εργασίας: ${fmt(m)}`,
+
+        `Ρεαλιστικές εργατοώρες: ${fmt(scheduled)}`,
+
+        `Χρόνος ανά αποθηκάριο: ${
+            fmt(Math.ceil(completionTime))
+        }`,
+
+        `Απαιτούμενες εργάσιμες ημέρες: ${
+            requiredDays
+        }`,
+
+        `Capacity Load: ${load.toFixed(1)}%`,
+
+        '',
+
+        $('status').textContent,
+
+        '',
+
+        'ΠΡΟΤΕΡΑΙΟΤΗΤΕΣ ΕΠΙΚΟΛΛΗΣΗΣ',
+
+        '',
+
+        ...priority.map((r, i) =>
+
+            `${i + 1}. ${r.p[0]}: ` +
+
+            `${r.q} κούτες – ${r.m} λεπτά`
+
+        ),
+
+        ...(priority.length === 0
+            ? ['Δεν απαιτείται επιπλέον επικόλληση.']
+            : [])
+
+    ].join('\n');
 
 }
 
@@ -1212,19 +1484,23 @@ sku.forEach((p, i) => {
 
         e => {
 
-            state.stock[i] = Math.max(
+            const value = Number(e.target.value);
 
-                0,
-
-                Number(e.target.value) || 0
-
-            );
+            state.stock[i] = Number.isFinite(value)
+                ? Math.max(0, value)
+                : 0;
 
             render();
 
         }
 
     );
+
+    $('s' + i).addEventListener('blur', () => {
+
+        $('s' + i).value = state.stock[i];
+
+    });
 
 });
 
@@ -1308,31 +1584,16 @@ $('customDays').addEventListener(
 
 
 // ==========================================
-// STOCK PRESET BUTTONS
+// RESET STOCK BUTTON
 // ==========================================
 
-[
-    ['zero', 0],
+$('zero').onclick = () => {
 
-    ['min', 3],
+    state.stock = sku.map(() => 0);
 
-    ['max', 4]
+    sync();
 
-].forEach(([id, k]) => {
-
-    $(id).onclick = () => {
-
-        state.stock = sku.map(
-
-            p => k ? p[k] : 0
-
-        );
-
-        sync();
-
-    };
-
-});
+};
 
 
 // ==========================================
@@ -1350,6 +1611,63 @@ $('customDays').addEventListener(
     };
 
 });
+
+
+// ==========================================
+// COPY DAILY PLAN
+// ==========================================
+
+$('copy').onclick = async () => {
+
+    updateDate();
+
+    render();
+
+    try {
+
+        await navigator.clipboard.writeText(plan);
+
+        $('feedback').className = 'good';
+
+        $('feedback').textContent =
+            'Το ημερήσιο πλάνο αντιγράφηκε.';
+
+    } catch {
+
+        let t = document.createElement('textarea');
+
+        t.value = plan;
+
+        t.style.width = '100%';
+
+        t.style.minHeight = '220px';
+
+        $('feedback').className = '';
+
+        $('feedback').replaceChildren(t);
+
+        t.focus();
+
+        t.select();
+
+    }
+
+};
+
+
+// ==========================================
+// PRINT DAILY PLAN
+// ==========================================
+
+$('print').onclick = () => {
+
+    updateDate();
+
+    render();
+
+    window.print();
+
+};
 
 
 // ==========================================
