@@ -527,6 +527,7 @@ footer {
     <!-- PRODUCTION PRIORITIES -->
 
     <h2>Προτεραιότητες επικόλλησης</h2>
+    <p class="muted">Πρώτα οι κωδικοί με τις λιγότερες ημέρες κάλυψης. Σε ισοβαθμία προηγείται η μεγαλύτερη ιστορική ημερήσια ζήτηση.</p>
 
     <div id="priority"></div>
 
@@ -551,7 +552,7 @@ footer {
     <footer>
         <b>
             Med Trust | Warehouse Operations |
-            Daily Labelling Planner v1.4
+            Daily Labelling Planner v1.6
         </b>
 
         <br>
@@ -1198,15 +1199,21 @@ function render() {
 
     // Production priorities
 
+    // Prioritise shortest stock coverage; break ties by demand.
     let priority = rows
-
         .filter(r => r.q > 0)
-
+        .map(r => {
+            const dailyDemand = r.p[5] * 3 / 64;
+            return {
+                ...r,
+                dailyDemand,
+                coverage: r.s * r.p[1] / dailyDemand
+            };
+        })
         .sort((a, b) =>
-            a.s / a.p[3] -
-            b.s / b.p[3]
+            a.coverage - b.coverage ||
+            b.dailyDemand - a.dailyDemand
         );
-
 
     $('priority').innerHTML = priority.map(
         (r, i) => `
@@ -1222,6 +1229,10 @@ function render() {
                 <small>
                     ${r.q} κούτες ×
                     ${r.p[2]} λεπτά
+                </small>
+                <small>
+                    Ζήτηση: ${num(Math.round(r.dailyDemand))} τεμ./ημέρα ·
+                    Κάλυψη: ${num(Math.round(r.coverage * 100) / 100)} ημέρες
                 </small>
 
             </div>
@@ -1338,7 +1349,9 @@ function render() {
 
             `${i + 1}. ${r.p[0]}: ` +
 
-            `${r.q} κούτες – ${r.m} λεπτά`
+            `${r.q} κούτες – ${r.m} λεπτά | ` +
+            `Ζήτηση: ${num(Math.round(r.dailyDemand))} τεμ./ημέρα | ` +
+            `Κάλυψη: ${num(Math.round(r.coverage * 100) / 100)} ημέρες`
 
         ),
 
